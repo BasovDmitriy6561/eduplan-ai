@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduPlan AI — Генератор учебных планов</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎓 EduPlan AI</h1>
+            <p>Введи тему — получи готовый план обучения за 10 секунд</p>
+            <button id="history-btn" style="margin-top: 15px; background: #764ba2;">📜 История планов</button>
+        </header>
+
+        <div id="form-section">
+            <form id="plan-form">
+                <div class="form-group">
+                    <label for="topic">Что хочешь изучить?</label>
+                    <input type="text" id="topic" placeholder="Например: Python для анализа данных" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="duration">Срок</label>
+                        <select id="duration">
+                            <option>1 неделя</option>
+                            <option>2 недели</option>
+                            <option selected>1 месяц</option>
+                            <option>3 месяца</option>
+                            <option>6 месяцев</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="level">Уровень</label>
+                        <select id="level">
+                            <option selected>начинающий</option>
+                            <option>средний</option>
+                            <option>продвинутый</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" id="submit-btn">✨ Сгенерировать план</button>
+            </form>
+        </div>
+
+        <div id="loader" class="hidden">
+            <div class="spinner"></div>
+            <p>ИИ думает... это займет 5-15 секунд</p>
+        </div>
+
+        <div id="result" class="hidden">
+            <!-- ПРОГРЕСС-БАР -->
+            <div id="progress-container" class="hidden">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span id="progress-text" style="font-weight: bold; color: #667eea;">Пройдено: 0 из 0</span>
+                </div>
+                <div style="width: 100%; background: #e2e8f0; border-radius: 10px; height: 15px; overflow: hidden;">
+                    <div id="progress-bar" style="width: 0%; height: 100%; background: #48bb78; transition: width 0.3s;"></div>
+                </div>
+            </div>
+
+            <h2>📚 Твой персональный план</h2>
+            <div id="plan-content"></div>
+            
+            <div class="action-buttons">
+                <button id="copy-btn" style="background: #48bb78; flex: 1;">📋 Скопировать</button>
+                <button id="share-btn" style="background: #4299e1; flex: 1;">🔗 Поделиться</button>
+                <button id="pdf-btn" style="background: #ed8936; flex: 1;">📄 Скачать PDF</button>
+            </div>
+        </div>
+
+        <div id="error" class="hidden error-box"></div>
+    </div>
+
+    <!-- Модальное окно истории -->
+    <div id="history-modal" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; display: flex; justify-content: center; align-items: center;">
+        <div style="background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; position: relative;">
+            <button id="close-history" style="position: absolute; top: 15px; right: 15px; width: 40px; background: #ccc; color: #333; border-radius: 50%; padding: 5px; cursor: pointer;">✖</button>
+            <h2 style="margin-bottom: 20px; color: #667eea;">Твои планы</h2>
+            <div id="history-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('plan-form');
+        const loader = document.getElementById('loader');
+        const result = document.getElementById('result');
+        const planContent = document.getElementById('plan-content');
+        const errorBox = document.getElementById('error');
+        const submitBtn = document.getElementById('submit-btn');
+        const formSection = document.getElementById('form-section');
+        
+        // Элементы прогресс-бара
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        let currentPlanId = null; 
+        let currentProgress = []; // Массив отмеченных модулей
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            result.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            formSection.classList.add('hidden');
+            loader.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        topic: document.getElementById('topic').value,
+                        duration: document.getElementById('duration').value,
+                        level: document.getElementById('level').value
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Ошибка');
+
+                currentPlanId = data.id;
+                currentProgress = []; // Новый план - прогресс пуст
+                
+                renderPlan(data.plan, currentProgress);
+                result.classList.remove('hidden');
+            } catch (err) {
+                errorBox.textContent = '❌ ' + err.message;
+                errorBox.classList.remove('hidden');
+                formSection.classList.remove('hidden');
+            } finally {
+                loader.classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        });
+
+        // ФУНКЦИЯ ОТРИСОВКИ ПЛАНА И ЧЕКБОКСОВ
+        function renderPlan(markdownText, savedProgress) {
+            // Рендерим Markdown
+            planContent.innerHTML = marked.parse(markdownText);
+
+            // Находим все заголовки H2 (наши модули)
+            const headers = planContent.querySelectorAll('h2');
+            
+            if (headers.length === 0) {
+                progressContainer.classList.add('hidden');
+                return;
+            }
+
+            progressContainer.classList.remove('hidden');
+
+            headers.forEach((header, index) => {
+                const moduleTitle = header.innerText.trim();
+                
+                // Создаем чекбокс
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.style.cssText = 'margin-right: 10px; transform: scale(1.5); cursor: pointer; vertical-align: middle;';
+                checkbox.dataset.module = moduleTitle;
+
+                // Проверяем, был ли он отмечен раньше
+                if (savedProgress.includes(moduleTitle)) {
+                    checkbox.checked = true;
+                }
+
+                // Обработчик клика
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        if (!currentProgress.includes(moduleTitle)) currentProgress.push(moduleTitle);
+                    } else {
+                        currentProgress = currentProgress.filter(m => m !== moduleTitle);
+                    }
+                    updateProgressBar(headers.length);
+                    saveProgressToDB();
+                });
+
+                // Вставляем чекбокс перед текстом заголовка
+                header.prepend(checkbox);
+            });
+
+            updateProgressBar(headers.length);
+        }
+
+        // ОБНОВЛЕНИЕ ПРОГРЕСС-БАРА
+        function updateProgressBar(totalModules) {
+            const done = currentProgress.length;
+            const percent = totalModules === 0 ? 0 : Math.round((done / totalModules) * 100);
+            
+            progressText.innerText = `Пройдено: ${done} из ${totalModules} модулей`;
+            progressBar.style.width = percent + '%';
+        }
+
+        // СОХРАНЕНИЕ В БД
+        async function saveProgressToDB() {
+            if (!currentPlanId) return;
+            try {
+                await fetch('/save_progress', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plan_id: currentPlanId, progress: currentProgress })
+                });
+            } catch (e) {
+                console.error("Не удалось сохранить прогресс", e);
+            }
+        }
+
+        // Кнопки
+        document.getElementById('copy-btn').addEventListener('click', () => {
+            navigator.clipboard.writeText(planContent.innerText);
+            alert('Текст плана скопирован!');
+        });
+
+        document.getElementById('share-btn').addEventListener('click', () => {
+            if (!currentPlanId) return;
+            const url = window.location.origin + '/share/' + currentPlanId;
+            navigator.clipboard.writeText(url);
+            alert('Ссылка скопирована! Отправь её другу:\n' + url);
+        });
+
+        document.getElementById('pdf-btn').addEventListener('click', () => {
+            window.print();
+        });
+
+        // История
+        const historyBtn = document.getElementById('history-btn');
+        const historyModal = document.getElementById('history-modal');
+        const closeHistory = document.getElementById('close-history');
+        const historyList = document.getElementById('history-list');
+
+        historyBtn.addEventListener('click', async () => {
+            historyModal.classList.remove('hidden');
+            historyList.innerHTML = '<p>Загрузка...</p>';
+            try {
+                const response = await fetch('/history');
+                const data = await response.json();
+                if (data.length === 0) {
+                    historyList.innerHTML = '<p>У тебя пока нет сохраненных планов.</p>';
+                    return;
+                }
+                historyList.innerHTML = '';
+                data.forEach(item => {
+                    const div = document.createElement('div');
+                    div.style.cssText = 'padding: 15px; border: 1px solid #ddd; border-radius: 10px; cursor: pointer;';
+                    div.innerHTML = `<strong>${item.topic}</strong><br><small style="color: #666;">${item.duration} | ${item.level}</small>`;
+                    
+                    div.addEventListener('click', async () => {
+                        const planRes = await fetch(`/plan/${item.id}`);
+                        const planData = await planRes.json();
+                        
+                        historyModal.classList.add('hidden');
+                        currentPlanId = item.id;
+                        currentProgress = planData.progress; // Загружаем сохраненный прогресс
+                        
+                        renderPlan(planData.plan, currentProgress);
+                        formSection.classList.add('hidden');
+                        result.classList.remove('hidden');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                    historyList.appendChild(div);
+                });
+            } catch (e) {
+                historyList.innerHTML = '<p style="color: red;">Ошибка загрузки истории</p>';
+            }
+        });
+
+        closeHistory.addEventListener('click', () => historyModal.classList.add('hidden'));
+    </script>
+</body>
+</html>

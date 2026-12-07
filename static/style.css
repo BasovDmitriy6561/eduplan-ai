@@ -1,0 +1,153 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #333;
+}
+
+.container {
+    max-width: 800px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+header { text-align: center; margin-bottom: 30px; }
+
+header h1 {
+    font-size: 2.2rem;
+    margin-bottom: 10px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    background-clip: text; /* <--- ДОБАВЛЕНА ЭТА СТРОЧКА */
+    -webkit-text-fill-color: transparent;
+}
+
+header p { color: #666; }
+
+.form-group { margin-bottom: 20px; }
+
+.form-group label {
+    display: block; margin-bottom: 8px;
+    font-weight: 600; color: #444;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%; padding: 12px 16px;
+    border: 2px solid #e0e0e0; border-radius: 10px;
+    font-size: 1rem; transition: border-color 0.3s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none; border-color: #667eea;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+button {
+    width: 100%; padding: 15px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff; border: none; border-radius: 10px;
+    font-size: 1.1rem; font-weight: 600;
+    cursor: pointer; transition: transform 0.2s;
+}
+
+button:hover:not(:disabled) { transform: translateY(-2px); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.hidden { display: none !important; }
+
+/* Лоадер */
+#loader { text-align: center; padding: 30px; }
+.spinner {
+    width: 50px; height: 50px;
+    border: 4px solid #e0e0e0;
+    border-top-color: #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 15px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Результат */
+#result {
+    margin-top: 30px; padding-top: 30px;
+    border-top: 2px dashed #e0e0e0;
+}
+
+#result h2 { margin-bottom: 20px; color: #444; }
+
+#plan-content { line-height: 1.7; color: #333; }
+#plan-content h1, #plan-content h2, #plan-content h3 { margin: 20px 0 10px; color: #667eea; }
+#plan-content ul, #plan-content ol { margin-left: 25px; margin-bottom: 15px; }
+#plan-content li { margin-bottom: 8px; }
+#plan-content code { background: #f4f4f4; padding: 2px 6px; border-radius: 4px; }
+
+/* Кнопки действий под планом */
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 30px;
+}
+
+.error-box {
+    margin-top: 20px; padding: 15px;
+    background: #fed7d7; color: #c53030;
+    border-radius: 10px;
+    border-left: 4px solid #c53030;
+}
+
+/* ========================================= */
+/* МАГИЯ ДЛЯ СОЗДАНИЯ PDF (ПРАВИЛА ПЕЧАТИ)   */
+/* ========================================= */
+@media print {
+    /* Скрываем всё, кроме самого плана */
+    body { background: white; padding: 0; }
+    .container { box-shadow: none; padding: 0; max-width: 100%; border-radius: 0; }
+    
+    header, #form-section, .action-buttons, #loader, .error-box, #history-modal {
+        display: none !important;
+    }
+    
+    #result {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: none;
+        display: block !important;
+    }
+
+    #plan-content h1, #plan-content h2, #plan-content h3 {
+        color: #000; /* Делаем заголовки черными для печати */
+    }
+}
+
+/* Прогресс-бар */
+#progress-container {
+    margin-bottom: 25px;
+    padding: 15px;
+    background: #f8fafc;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+
+/* Скрываем прогресс-бар при печати PDF */
+@media print {
+    #progress-container {
+        display: none !important;
+    }
+    /* Скрываем чекбоксы при печати */
+    #plan-content input[type="checkbox"] {
+        display: none !important;
+    }
+}

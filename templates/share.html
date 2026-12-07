@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ topic }} | EduPlan AI</title>
+    <!-- Подключаем наш основной стиль -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Немного стилей, чтобы страница шаринга выглядела аккуратно */
+        body { background: #f4f4f9; }
+        .share-container {
+            max-width: 800px;
+            margin: 40px auto;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .header { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
+        .btn-home { display: inline-block; margin-top: 20px; padding: 10px 20px; background: #667eea; color: white; text-decoration: none; border-radius: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="share-container">
+        <div class="header">
+            <h1 style="color: #667eea; margin-bottom: 5px;">🎓 EduPlan AI</h1>
+            <p style="color: #666;">Публичный план обучения: <strong>{{ topic }}</strong></p>
+        </div>
+        
+        <div id="plan-content"></div>
+        
+        <a href="/" class="btn-home">✨ Создать свой план</a>
+    </div>
+
+    <!-- Скрытый блок для передачи текста из Python в JS -->
+    <script id="plan-data" type="application/json">{{ plan_text | tojson | safe }}</script>
+
+    <script>
+        // Берем текст из скрытого блока
+        const planElement = document.getElementById('plan-data');
+        const rawPlan = JSON.parse(planElement.textContent);
+        // Рендерим Markdown в HTML
+        document.getElementById('plan-content').innerHTML = marked.parse(rawPlan);
+    </script>
+</body>
+</html>
